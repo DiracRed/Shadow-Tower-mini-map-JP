@@ -6,6 +6,7 @@ on:
     paths:
       - 'include/mm_cache.h'
       - 'src/mm_cache.c'
+      - 'include/mm_cache.h'
       - 'tests/test_mm_cache.c'
       - '.github/workflows/portable-cache.yml'
   pull_request:
