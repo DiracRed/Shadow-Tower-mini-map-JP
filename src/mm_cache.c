@@ -181,12 +181,6 @@ static uint32_t get_u32_le(const uint8_t *p) {
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static int take_bytes(size_t *offset, size_t amount, size_t length) {
-    if (*offset > length || amount > length - *offset) return 0;
-    *offset += amount;
-    return 1;
-}
-
 static void write_word(uint8_t **cursor, uint32_t value) {
     put_u32_le(*cursor, value);
     *cursor += 4;
