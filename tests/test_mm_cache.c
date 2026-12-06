@@ -182,6 +182,133 @@ static void test_decode_rejects_truncation_without_mutation(void) {
     mm_cache_destroy(&cache);
 }
 
+
+static uint8_t *make_legacy_fixture(uint32_t version, size_t *length) {
+    assert(version == 4u || version == 5u);
+    const size_t words = version == 4u ? 9u : 10u;
+    *length = 16u + words * 4u + (size_t)MM_CACHE_CELL_COUNT * 8u;
+    uint8_t *bytes = (uint8_t *)calloc(1, *length);
+    assert(bytes);
+    write32(bytes, MM_CACHE_MEMORY_MAGIC);
+    write32(bytes + 4, version);
+    write32(bytes + 8, 1u);
+    uint8_t *p = bytes + 16;
+    const uint32_t common[] = {444u, 12u, 34u, 56u, 1u};
+    for (size_t i = 0; i < sizeof common / sizeof common[0]; ++i, p += 4)
+        write32(p, common[i]);
+    if (version == 5u) {
+        write32(p, 27u); /* v5 introduced confirmed Area identity */
+        p += 4;
+    }
+    const uint32_t tail[] = {7u, 8u, 1u, 9u};
+    for (size_t i = 0; i < sizeof tail / sizeof tail[0]; ++i, p += 4)
+        write32(p, tail[i]);
+    /* Legacy layer mask is preserved without surface reinterpretation. */
+    write32(p, UINT32_C(0x55667788));
+    write32(p + 4, UINT32_C(0x11223344));
+    return bytes;
+}
+
+static void test_v4_v5_legacy_migration(void) {
+    for (uint32_t version = 4u; version <= 5u; ++version) {
+        size_t length = 0;
+        uint8_t *bytes = make_legacy_fixture(version, &length);
+        MmCache cache;
+        assert(mm_cache_init(&cache));
+        assert(mm_cache_decode(&cache, bytes, length));
+        assert(cache.slot_count == 1u);
+        const MmCacheSlot *slot = &cache.slots[0];
+        assert(slot->key == 444u);
+        assert(slot->anchor_x == 12 && slot->anchor_y == 34 &&
+               slot->anchor_z == 56);
+        assert(slot->area_id == (version == 4u
+                                     ? MM_CACHE_AREA_UNKNOWN : 27u));
+        assert(slot->mask_kind == MM_CACHE_MASK_LAYER);
+        assert(slot->surface_revision == 0u);
+        assert(mm_cache_cell_get(slot, 0, 0) ==
+               UINT64_C(0x1122334455667788));
+        mm_cache_destroy(&cache);
+        free(bytes);
+    }
+}
+
+static void test_empty_cache_roundtrip(void) {
+    MmCache empty, restored;
+    assert(mm_cache_init(&empty) && mm_cache_init(&restored));
+    MmCacheSlot *existing = mm_cache_acquire(&restored, 1, 2, 3, 4, 1,
+                                              MM_CACHE_MASK_LAYER, 0);
+    assert(existing);
+    const size_t size = mm_cache_encoded_size(&empty);
+    assert(size == 16u);
+    uint8_t bytes[16];
+    size_t written = 0;
+    assert(mm_cache_encode_v7(&empty, bytes, sizeof bytes, &written));
+    assert(written == sizeof bytes);
+    assert(mm_cache_decode(&restored, bytes, written));
+    assert(restored.slot_count == 0u);
+    mm_cache_destroy(&empty);
+    mm_cache_destroy(&restored);
+}
+
+static void assert_decode_failure_preserves_cache(const uint8_t *bytes,
+                                                  size_t length) {
+    MmCache cache;
+    assert(mm_cache_init(&cache));
+    MmCacheSlot *sentinel = mm_cache_acquire(&cache, 91, 92, 93, 15, 1,
+                                              MM_CACHE_MASK_SURFACE,
+                                              MM_CACHE_SURFACE_REVISION_R82);
+    assert(sentinel);
+    assert(mm_cache_cell_set(sentinel, 3, 4, UINT64_C(0x123456789abcdef0)));
+    const uint32_t key = sentinel->key;
+    MmCacheSlot *const slots = cache.slots;
+    assert(!mm_cache_decode(&cache, bytes, length));
+    assert(cache.slots == slots);
+    assert(cache.slot_count == 1u);
+    assert(mm_cache_find_key(&cache, key) == sentinel);
+    assert(mm_cache_cell_get(sentinel, 3, 4) ==
+           UINT64_C(0x123456789abcdef0));
+    mm_cache_destroy(&cache);
+}
+
+static void test_valid_file_truncation_and_trailing_bytes(void) {
+    MmCache source;
+    assert(mm_cache_init(&source));
+    assert(mm_cache_acquire(&source, 5, 6, 7, 8, 1,
+                            MM_CACHE_MASK_LAYER, 0));
+    const size_t size = mm_cache_encoded_size(&source);
+    uint8_t *bytes = (uint8_t *)malloc(size + 1u);
+    assert(bytes);
+    size_t written = 0;
+    assert(mm_cache_encode_v7(&source, bytes, size, &written));
+    assert(written == size);
+    assert_decode_failure_preserves_cache(bytes, size - 1u);
+    bytes[size] = 0xa5u;
+    assert_decode_failure_preserves_cache(bytes, size + 1u);
+    free(bytes);
+    mm_cache_destroy(&source);
+}
+
+static void test_duplicate_keys_rejected_transactionally(void) {
+    MmCache source;
+    assert(mm_cache_init(&source));
+    assert(mm_cache_acquire(&source, 1, 2, 3, 4, 1,
+                            MM_CACHE_MASK_LAYER, 0));
+    assert(mm_cache_acquire(&source, 10, 20, 30, 40, 1,
+                            MM_CACHE_MASK_LAYER, 0));
+    const size_t size = mm_cache_encoded_size(&source);
+    uint8_t *bytes = (uint8_t *)malloc(size);
+    assert(bytes);
+    size_t written = 0;
+    assert(mm_cache_encode_v7(&source, bytes, size, &written));
+    assert(written == size);
+    const size_t second_slot = 16u + 48u +
+                               (size_t)MM_CACHE_CELL_COUNT * 8u;
+    write32(bytes + second_slot, source.slots[0].key);
+    assert_decode_failure_preserves_cache(bytes, size);
+    free(bytes);
+    mm_cache_destroy(&source);
+}
+
 int main(void) {
     test_area_identity_and_vertical_reuse();
     test_unknown_area_requires_y_match();
@@ -192,6 +319,10 @@ int main(void) {
     test_v6_surface_migration();
     test_v3_boolean_migration();
     test_decode_rejects_truncation_without_mutation();
+    test_v4_v5_legacy_migration();
+    test_empty_cache_roundtrip();
+    test_valid_file_truncation_and_trailing_bytes();
+    test_duplicate_keys_rejected_transactionally();
     puts("portable minimap cache tests: PASS");
     return 0;
 }
