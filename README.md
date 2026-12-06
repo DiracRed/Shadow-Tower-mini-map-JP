@@ -9,7 +9,7 @@ This repository is being separated from a private reverse-engineering workspace.
 - Surface model: R82, currently 31 areas, 9,680 tile records, and 256 connected surfaces.
 - Cache format: STMM v7; v6 surface-mask migration uses revision `0x57008564`.
 - Automated validation and real-hardware validation are tracked separately. See [Stats.md](Stats.md).
-- Runtime/cache source extraction and portable test fixtures are still in progress. This initial commit does not claim that the implementation is already present here.
+- The portable cache and surface algorithms are independently testable. The original runtime adapter is being migrated separately and is not yet part of this public repository. The portable cache and surface-topology components are now present; runtime wiring remains in progress.
 
 ## Scope and data policy
 
