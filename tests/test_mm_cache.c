@@ -329,6 +329,32 @@ static void test_reacquire_newer_revision_without_duplicate_slots(void) {
     mm_cache_destroy(&cache);
 }
 
+
+static void test_caller_owned_storage_and_decode(void) {
+    MmCacheSlot storage[4];
+    MmCache cache;
+    assert(mm_cache_init_with_storage(&cache, storage, 4u));
+    MmCacheSlot *slot = mm_cache_acquire(&cache, 4, 5, 6, 7, 1,
+                                         MM_CACHE_MASK_LAYER, 0);
+    assert(slot == &storage[0]);
+    assert(mm_cache_cell_set(slot, 2, 3, UINT64_C(0x1234)));
+    const size_t size = mm_cache_encoded_size(&cache);
+    uint8_t *bytes = (uint8_t *)malloc(size);
+    assert(bytes);
+    size_t written = 0;
+    assert(mm_cache_encode_v7(&cache, bytes, size, &written));
+    MmCacheSlot *const original_storage = cache.slots;
+    assert(mm_cache_decode(&cache, bytes, written));
+    assert(cache.slots == original_storage);
+    assert(cache.slot_capacity == 4u && cache.slot_count == 1u);
+    assert(mm_cache_cell_get(&cache.slots[0], 2, 3) == UINT64_C(0x1234));
+    free(bytes);
+    mm_cache_destroy(&cache);
+    /* Caller-owned storage remains valid and is never freed by destroy. */
+    storage[0].key = 99u;
+    assert(storage[0].key == 99u);
+}
+
 int main(void) {
     test_area_identity_and_vertical_reuse();
     test_unknown_area_requires_y_match();
@@ -344,6 +370,7 @@ int main(void) {
     test_valid_file_truncation_and_trailing_bytes();
     test_duplicate_keys_rejected_transactionally();
     test_reacquire_newer_revision_without_duplicate_slots();
+    test_caller_owned_storage_and_decode();
     puts("portable minimap cache tests: PASS");
     return 0;
 }
