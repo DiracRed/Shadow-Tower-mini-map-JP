@@ -309,6 +309,26 @@ static void test_duplicate_keys_rejected_transactionally(void) {
     mm_cache_destroy(&source);
 }
 
+
+static void test_reacquire_newer_revision_without_duplicate_slots(void) {
+    MmCache cache;
+    assert(mm_cache_init(&cache));
+    MmCacheSlot *old = mm_cache_acquire(&cache, 17, 18, 19, 22, 1,
+                                        MM_CACHE_MASK_SURFACE, 0x11111111u);
+    assert(old);
+    const uint32_t old_key = old->key;
+    MmCacheSlot *current = mm_cache_acquire(&cache, 17, 18, 19, 22, 1,
+                                            MM_CACHE_MASK_SURFACE, 0x22222222u);
+    assert(current && current != old);
+    assert(cache.slot_count == 2u);
+    MmCacheSlot *again = mm_cache_acquire(&cache, 17, 18, 19, 22, 1,
+                                          MM_CACHE_MASK_SURFACE, 0x22222222u);
+    assert(again == current);
+    assert(cache.slot_count == 2u);
+    assert(mm_cache_find_key(&cache, old_key) == old);
+    mm_cache_destroy(&cache);
+}
+
 int main(void) {
     test_area_identity_and_vertical_reuse();
     test_unknown_area_requires_y_match();
@@ -323,6 +343,7 @@ int main(void) {
     test_empty_cache_roundtrip();
     test_valid_file_truncation_and_trailing_bytes();
     test_duplicate_keys_rejected_transactionally();
+    test_reacquire_newer_revision_without_duplicate_slots();
     puts("portable minimap cache tests: PASS");
     return 0;
 }
