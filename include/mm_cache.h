@@ -15,6 +15,9 @@ extern "C" {
 #define MM_CACHE_CELL_COUNT (MM_CACHE_GRID * MM_CACHE_GRID)
 #define MM_CACHE_AREA_UNKNOWN UINT32_C(0xffffffff)
 #define MM_CACHE_SURFACE_REVISION_R82 UINT32_C(0x57008564)
+#define MM_CACHE_MEMORY_MAGIC UINT32_C(0x4d4d5453)
+#define MM_CACHE_MEMORY_VERSION 7u
+#define MM_CACHE_LEGACY_UNKNOWN_BIT (UINT64_C(1) << 63)
 
 typedef enum MmCacheMaskKind {
     MM_CACHE_MASK_LAYER = 0,
@@ -64,6 +67,13 @@ int mm_cache_surface_revision_matches(const MmCacheSlot *slot,
 int mm_cache_cell_set(MmCacheSlot *slot, uint32_t x, uint32_t z,
                       uint64_t mask);
 uint64_t mm_cache_cell_get(const MmCacheSlot *slot, uint32_t x, uint32_t z);
+
+/* STMM v3-v7 codec. Encoding always writes v7; decoding migrates older
+ * layouts in memory and leaves the destination unchanged on malformed input. */
+size_t mm_cache_encoded_size(const MmCache *cache);
+int mm_cache_encode_v7(const MmCache *cache, uint8_t *output,
+                       size_t capacity, size_t *written);
+int mm_cache_decode(MmCache *cache, const uint8_t *input, size_t length);
 
 #ifdef __cplusplus
 }
