@@ -355,6 +355,23 @@ static void test_caller_owned_storage_and_decode(void) {
     assert(storage[0].key == 99u);
 }
 
+
+static void test_keyed_slot_lifecycle_and_capacity(void) {
+    MmCacheSlot storage[2];
+    MmCache cache;
+    assert(mm_cache_init_with_storage(&cache, storage, 2u));
+    MmCacheSlot *a = mm_cache_get_or_create_key(&cache, 0x1234u);
+    MmCacheSlot *b = mm_cache_get_or_create_key(&cache, 0x5678u);
+    assert(a == &storage[0] && b == &storage[1]);
+    assert(mm_cache_get_or_create_key(&cache, 0x1234u) == a);
+    MmCacheSlot *c = mm_cache_get_or_create_key(&cache, 0x9abcu);
+    assert(c == b); /* b is the least recently used slot */
+    assert(mm_cache_find_key(&cache, 0x5678u) == NULL);
+    assert(cache.slot_count == 2u);
+    assert(mm_cache_get_or_create_key(&cache, 0u) == NULL);
+    mm_cache_destroy(&cache);
+}
+
 int main(void) {
     test_area_identity_and_vertical_reuse();
     test_unknown_area_requires_y_match();
@@ -371,6 +388,7 @@ int main(void) {
     test_duplicate_keys_rejected_transactionally();
     test_reacquire_newer_revision_without_duplicate_slots();
     test_caller_owned_storage_and_decode();
+    test_keyed_slot_lifecycle_and_capacity();
     puts("portable minimap cache tests: PASS");
     return 0;
 }
