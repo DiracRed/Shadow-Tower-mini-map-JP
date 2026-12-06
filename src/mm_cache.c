@@ -111,8 +111,16 @@ MmCacheSlot *mm_cache_acquire(MmCache *cache, int32_t x, int32_t y,
     MmCacheSlot *slot = mm_cache_find_anchor(cache, x, y, z, area_id,
                                              unknown_y_tolerance);
     if (slot) {
-        mm_cache_touch(cache, slot);
-        return slot;
+        /* A topology change or a legacy mask-kind mismatch must never cause
+         * old bits to be reinterpreted. Preserve the old slot and allocate a
+         * fresh namespace instead. */
+        const int compatible = slot->mask_kind == (uint32_t)mask_kind &&
+            (mask_kind != MM_CACHE_MASK_SURFACE ||
+             slot->surface_revision == surface_revision);
+        if (compatible) {
+            mm_cache_touch(cache, slot);
+            return slot;
+        }
     }
 
     uint32_t key = make_key(x, y, z, area_id);
