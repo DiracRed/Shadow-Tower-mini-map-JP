@@ -108,20 +108,37 @@ MmCacheSlot *mm_cache_acquire(MmCache *cache, int32_t x, int32_t y,
         (mask_kind == MM_CACHE_MASK_SURFACE && !surface_revision))
         return NULL;
 
-    MmCacheSlot *slot = mm_cache_find_anchor(cache, x, y, z, area_id,
-                                             unknown_y_tolerance);
-    if (slot) {
-        /* A topology change or a legacy mask-kind mismatch must never cause
-         * old bits to be reinterpreted. Preserve the old slot and allocate a
-         * fresh namespace instead. */
-        const int compatible = slot->mask_kind == (uint32_t)mask_kind &&
-            (mask_kind != MM_CACHE_MASK_SURFACE ||
-             slot->surface_revision == surface_revision);
-        if (compatible) {
-            mm_cache_touch(cache, slot);
-            return slot;
+    /* Search the full anchor namespace for a compatible slot before
+     * allocating. An older revision may precede a newer one in the LRU
+     * array; stopping at the first anchor would otherwise allocate a fresh
+     * duplicate on every revisit and eventually evict useful history. */
+    MmCacheSlot *incompatible_anchor = NULL;
+    for (uint32_t i = 0; i < cache->slot_count; ++i) {
+        MmCacheSlot *candidate = &cache->slots[i];
+        if (!candidate->key || !candidate->anchor_valid ||
+            candidate->anchor_x != x || candidate->anchor_z != z)
+            continue;
+        if (area_id != MM_CACHE_AREA_UNKNOWN) {
+            if (candidate->area_id != area_id) continue;
+        } else {
+            if (candidate->area_id != MM_CACHE_AREA_UNKNOWN) continue;
+            const int64_t dy = (int64_t)y - candidate->anchor_y;
+            if (dy < -(int64_t)unknown_y_tolerance ||
+                dy > (int64_t)unknown_y_tolerance)
+                continue;
         }
+        const int compatible = candidate->mask_kind == (uint32_t)mask_kind &&
+            (mask_kind != MM_CACHE_MASK_SURFACE ||
+             candidate->surface_revision == surface_revision);
+        if (compatible) {
+            mm_cache_touch(cache, candidate);
+            return candidate;
+        }
+        if (!incompatible_anchor) incompatible_anchor = candidate;
     }
+    /* Keep the old namespace intact when the requested mask/revision differs. */
+    (void)incompatible_anchor;
+    MmCacheSlot *slot = NULL;
 
     uint32_t key = make_key(x, y, z, area_id);
     for (uint32_t attempt = 0; attempt <= MM_CACHE_SLOT_LIMIT &&
