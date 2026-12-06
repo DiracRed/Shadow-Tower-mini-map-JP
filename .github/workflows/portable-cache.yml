@@ -1,0 +1,31 @@
+name: Portable minimap cache core
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'include/mm_cache.h'
+      - 'src/mm_cache.c'
+      - 'tests/test_mm_cache.c'
+      - '.github/workflows/portable-cache.yml'
+  pull_request:
+    paths:
+      - 'include/mm_cache.h'
+      - 'src/mm_cache.c'
+      - 'tests/test_mm_cache.c'
+      - '.github/workflows/portable-cache.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Compile portable cache core
+        run: cc -std=c11 -Wall -Wextra -Werror -pedantic -Iinclude src/mm_cache.c tests/test_mm_cache.c -o /tmp/test-mm-cache
+      - name: Run synthetic cache regressions
+        run: /tmp/test-mm-cache
