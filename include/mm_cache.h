@@ -28,7 +28,7 @@ typedef struct MmCacheSlot {
     uint32_t key;
     int32_t anchor_x, anchor_y, anchor_z;
     uint32_t anchor_valid;
-    uint32_t area_id;
+    union { uint32_t area_id; uint32_t static_area_id; };
     uint32_t mask_kind;
     uint32_t surface_revision;
     int32_t origin_x, origin_z;
@@ -39,10 +39,16 @@ typedef struct MmCacheSlot {
 typedef struct MmCache {
     MmCacheSlot *slots;
     uint32_t slot_count;
+    uint32_t slot_capacity;
     uint32_t stamp;
+    uint32_t owns_slots;
 } MmCache;
 
 int mm_cache_init(MmCache *cache);
+/* Bind caller-owned storage (e.g. a static runtime slot array). The cache
+ * never frees this storage; capacity may not exceed MM_CACHE_SLOT_LIMIT. */
+int mm_cache_init_with_storage(MmCache *cache, MmCacheSlot *storage,
+                               uint32_t capacity);
 void mm_cache_destroy(MmCache *cache);
 MmCacheSlot *mm_cache_find_key(MmCache *cache, uint32_t key);
 const MmCacheSlot *mm_cache_find_key_const(const MmCache *cache, uint32_t key);
