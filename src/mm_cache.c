@@ -18,12 +18,27 @@ int mm_cache_init(MmCache *cache) {
     memset(cache, 0, sizeof *cache);
     cache->slots = (MmCacheSlot *)calloc(MM_CACHE_SLOT_LIMIT,
                                          sizeof *cache->slots);
-    return cache->slots != NULL;
+    if (!cache->slots) return 0;
+    cache->slot_capacity = MM_CACHE_SLOT_LIMIT;
+    cache->owns_slots = 1u;
+    return 1;
+}
+
+int mm_cache_init_with_storage(MmCache *cache, MmCacheSlot *storage,
+                               uint32_t capacity) {
+    if (!cache || !storage || !capacity || capacity > MM_CACHE_SLOT_LIMIT)
+        return 0;
+    memset(cache, 0, sizeof *cache);
+    memset(storage, 0, (size_t)capacity * sizeof *storage);
+    cache->slots = storage;
+    cache->slot_capacity = capacity;
+    cache->owns_slots = 0u;
+    return 1;
 }
 
 void mm_cache_destroy(MmCache *cache) {
     if (!cache) return;
-    free(cache->slots);
+    if (cache->owns_slots) free(cache->slots);
     memset(cache, 0, sizeof *cache);
 }
 
@@ -84,11 +99,11 @@ MmCacheSlot *mm_cache_find_anchor(MmCache *cache, int32_t x, int32_t y,
 
 static MmCacheSlot *allocate_slot(MmCache *cache) {
     MmCacheSlot *slot;
-    if (cache->slot_count < MM_CACHE_SLOT_LIMIT) {
+    if (cache->slot_count < cache->slot_capacity) {
         slot = &cache->slots[cache->slot_count++];
     } else {
         uint32_t oldest = 0;
-        for (uint32_t i = 1; i < MM_CACHE_SLOT_LIMIT; ++i)
+        for (uint32_t i = 1; i < cache->slot_capacity; ++i)
             if (cache->slots[i].stamp < cache->slots[oldest].stamp)
                 oldest = i;
         slot = &cache->slots[oldest];
@@ -102,7 +117,8 @@ MmCacheSlot *mm_cache_acquire(MmCache *cache, int32_t x, int32_t y,
                               int32_t unknown_y_tolerance,
                               MmCacheMaskKind mask_kind,
                               uint32_t surface_revision) {
-    if (!cache || !cache->slots ||
+    if (!cache || !cache->slots || !cache->slot_capacity ||
+        unknown_y_tolerance < 0 ||
         (mask_kind != MM_CACHE_MASK_LAYER &&
          mask_kind != MM_CACHE_MASK_SURFACE) ||
         (mask_kind == MM_CACHE_MASK_SURFACE && !surface_revision))
@@ -210,7 +226,9 @@ static int read_word(const uint8_t **cursor, size_t *remaining,
 }
 
 size_t mm_cache_encoded_size(const MmCache *cache) {
-    if (!cache || !cache->slots || cache->slot_count > MM_CACHE_SLOT_LIMIT)
+    if (!cache || !cache->slots || !cache->slot_capacity ||
+        cache->slot_capacity > MM_CACHE_SLOT_LIMIT ||
+        cache->slot_count > cache->slot_capacity)
         return 0;
     const size_t per_slot = 48u + (size_t)MM_CACHE_CELL_COUNT * 8u;
     if (cache->slot_count > (SIZE_MAX - 16u) / per_slot) return 0;
@@ -345,7 +363,19 @@ int mm_cache_decode(MmCache *cache, const uint8_t *input, size_t length) {
         mm_cache_destroy(&parsed);
         return 0;
     }
-    free(cache->slots);
-    *cache = parsed;
+    if (cache->owns_slots) {
+        free(cache->slots);
+        *cache = parsed;
+    } else {
+        if (parsed.slot_count > cache->slot_capacity) {
+            mm_cache_destroy(&parsed);
+            return 0;
+        }
+        memcpy(cache->slots, parsed.slots,
+               (size_t)parsed.slot_count * sizeof *cache->slots);
+        cache->slot_count = parsed.slot_count;
+        cache->stamp = parsed.stamp;
+        mm_cache_destroy(&parsed);
+    }
     return 1;
 }
