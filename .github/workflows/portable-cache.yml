@@ -33,4 +33,4 @@ jobs:
       - name: Run synthetic cache regressions
         run: /tmp/test-mm-cache
       - name: Run synthetic surface topology tests
-        run: python3 tests/test_minimap_surface.py
+        run: PYTHONPATH=. python3 tests/test_minimap_surface.py
