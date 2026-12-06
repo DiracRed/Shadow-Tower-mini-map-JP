@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static void test_area_identity_and_vertical_reuse(void) {
     MmCache cache;
