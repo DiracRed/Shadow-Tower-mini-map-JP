@@ -37,3 +37,5 @@
 - Latest public-core CI after the acquisition fix and cleanup: [47706519845](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47706519845) completed successfully.
 - The portable core remains an independently testable extraction layer, not yet wired into the original 142 KB runtime adapter.
 - Remaining: design and test a narrow runtime adapter without duplicating cache semantics; add property/fuzz-style codec coverage; extract public collector contracts where independent; complete file-by-file license/ownership review.
+
+- Adapter preparation: cache core now supports caller-owned slot storage with explicit capacity and non-owning lifetime. Runtime adapters can bind the existing static slot array without a second 11+ MiB allocation; decode preserves the bound storage address and remains transactional. Regression covers caller-owned storage lifecycle and in-place decode. Runtime wiring remains pending.
