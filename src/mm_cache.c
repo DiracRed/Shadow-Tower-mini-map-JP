@@ -57,6 +57,33 @@ const MmCacheSlot *mm_cache_find_key_const(const MmCache *cache,
     return NULL;
 }
 
+/* Allocate by an adapter-owned stable key. This is intentionally separate
+ * from spatial acquisition so existing save-file keys remain unchanged. */
+MmCacheSlot *mm_cache_get_or_create_key(MmCache *cache, uint32_t key) {
+    if (!cache || !cache->slots || !cache->slot_capacity || !key)
+        return NULL;
+    MmCacheSlot *slot = mm_cache_find_key(cache, key);
+    if (slot) {
+        mm_cache_touch(cache, slot);
+        return slot;
+    }
+    if (cache->slot_count < cache->slot_capacity) {
+        slot = &cache->slots[cache->slot_count++];
+    } else {
+        uint32_t oldest = 0;
+        for (uint32_t i = 1; i < cache->slot_capacity; ++i)
+            if (cache->slots[i].stamp < cache->slots[oldest].stamp)
+                oldest = i;
+        slot = &cache->slots[oldest];
+    }
+    memset(slot, 0, sizeof *slot);
+    slot->key = key;
+    slot->area_id = MM_CACHE_AREA_UNKNOWN;
+    slot->mask_kind = MM_CACHE_MASK_LAYER;
+    mm_cache_touch(cache, slot);
+    return slot;
+}
+
 void mm_cache_touch(MmCache *cache, MmCacheSlot *slot) {
     if (!cache || !slot) return;
     slot->stamp = ++cache->stamp;
