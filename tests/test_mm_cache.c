@@ -77,11 +77,31 @@ static void test_lru_eviction(void) {
     mm_cache_destroy(&cache);
 }
 
+
+static void test_topology_change_preserves_old_namespace(void) {
+    MmCache cache;
+    assert(mm_cache_init(&cache));
+    MmCacheSlot *old = mm_cache_acquire(&cache, 7, 8, 9, 12, 1,
+                                        MM_CACHE_MASK_SURFACE, 0x11111111u);
+    assert(old);
+    const uint32_t old_key = old->key;
+    assert(mm_cache_cell_set(old, 2, 3, UINT64_C(1) << 4));
+
+    MmCacheSlot *fresh = mm_cache_acquire(&cache, 7, 8, 9, 12, 1,
+                                          MM_CACHE_MASK_SURFACE, 0x22222222u);
+    assert(fresh && fresh != old && fresh->key != old_key);
+    assert(mm_cache_find_key(&cache, old_key) == old);
+    assert(mm_cache_cell_get(old, 2, 3) == (UINT64_C(1) << 4));
+    assert(mm_cache_cell_get(fresh, 2, 3) == 0u);
+    mm_cache_destroy(&cache);
+}
+
 int main(void) {
     test_area_identity_and_vertical_reuse();
     test_unknown_area_requires_y_match();
     test_surface_revision_and_bounds();
     test_lru_eviction();
+    test_topology_change_preserves_old_namespace();
     puts("portable minimap cache tests: PASS");
     return 0;
 }
