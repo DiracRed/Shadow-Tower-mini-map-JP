@@ -15,13 +15,16 @@
 
 ## Validation status
 
-- Earlier private-workspace JP/US C harness snapshots passed their recorded checks; these are historical results, not a claim that this fresh public repository has been built.
-- The latest private snapshot synchronized the generated surface-table fingerprint and v6 migration revision to FNV-1a `0x57008564`.
-- Latest recorded workflow runs for that snapshot were pending at the last audit: C harness `47702488741`, JP runtime `47702489005`, static overlay `47702488967`, collector `47702488724`. Their final states have not yet been verified here.
+- Latest private-workspace snapshot: `6af3dd82450fbc796ceee159eb18794983d4a5d6`; generated surface-table fingerprint and v6 migration revision are synchronized to FNV-1a `0x57008564`.
+- All four Actions runs for that exact snapshot completed successfully:
+  - C harness JP + US: [47702488741](https://github.com/DiracRed/shadowtower-jp-recomp/actions/runs/47702488741)
+  - JP runtime build regression: [47702489005](https://github.com/DiracRed/shadowtower-jp-recomp/actions/runs/47702489005)
+  - Static overlay checks: [47702488967](https://github.com/DiracRed/shadowtower-jp-recomp/actions/runs/47702488967)
+  - Collector and launcher model checks: [47702488724](https://github.com/DiracRed/shadowtower-jp-recomp/actions/runs/47702488724)
+- These are private-workspace CI results, not CI runs of this fresh public repository.
 - No real-hardware acceptance has been recorded. Required checks include same-area return via different entrances, same X/Z across surfaces, Area15 pit/ring behavior, and continuous Area40/41 tower stairs.
 
 ## Public repository progress
 
-- Fresh public repository created and verified empty before initialization.
-- Initial documentation only; no private history, generated game tables, guidebook-derived assets, runtime captures, or private Actions artifacts imported.
-- Portable runtime/cache source extraction, synthetic fixtures, CI recreation, and license/ownership review remain pending.
+- Fresh public repository initialized with documentation-only commits; no private history, branches, tags, generated game tables, guidebook-derived assets, runtime captures, or private Actions artifacts imported.
+- Portable runtime/cache source extraction, synthetic fixtures, public CI recreation, and file-by-file license/ownership review remain pending.
