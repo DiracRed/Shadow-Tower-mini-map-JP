@@ -165,3 +165,179 @@ uint64_t mm_cache_cell_get(const MmCacheSlot *slot, uint32_t x, uint32_t z) {
     if (!slot || x >= MM_CACHE_GRID || z >= MM_CACHE_GRID) return 0u;
     return slot->cells[(size_t)z * MM_CACHE_GRID + x];
 }
+
+
+/* ---- STMM v3-v7 portable little-endian codec --------------------------- */
+
+static void put_u32_le(uint8_t *p, uint32_t value) {
+    p[0] = (uint8_t)value;
+    p[1] = (uint8_t)(value >> 8);
+    p[2] = (uint8_t)(value >> 16);
+    p[3] = (uint8_t)(value >> 24);
+}
+
+static uint32_t get_u32_le(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static int take_bytes(size_t *offset, size_t amount, size_t length) {
+    if (*offset > length || amount > length - *offset) return 0;
+    *offset += amount;
+    return 1;
+}
+
+static void write_word(uint8_t **cursor, uint32_t value) {
+    put_u32_le(*cursor, value);
+    *cursor += 4;
+}
+
+static int read_word(const uint8_t **cursor, size_t *remaining,
+                     uint32_t *value) {
+    if (*remaining < 4u) return 0;
+    *value = get_u32_le(*cursor);
+    *cursor += 4;
+    *remaining -= 4u;
+    return 1;
+}
+
+size_t mm_cache_encoded_size(const MmCache *cache) {
+    if (!cache || !cache->slots || cache->slot_count > MM_CACHE_SLOT_LIMIT)
+        return 0;
+    const size_t per_slot = 48u + (size_t)MM_CACHE_CELL_COUNT * 8u;
+    if (cache->slot_count > (SIZE_MAX - 16u) / per_slot) return 0;
+    return 16u + (size_t)cache->slot_count * per_slot;
+}
+
+int mm_cache_encode_v7(const MmCache *cache, uint8_t *output,
+                       size_t capacity, size_t *written) {
+    if (written) *written = 0;
+    const size_t required = mm_cache_encoded_size(cache);
+    if (!required || !output || capacity < required) return 0;
+    uint8_t *cursor = output;
+    write_word(&cursor, MM_CACHE_MEMORY_MAGIC);
+    write_word(&cursor, MM_CACHE_MEMORY_VERSION);
+    write_word(&cursor, cache->slot_count);
+    write_word(&cursor, 0u);
+    for (uint32_t i = 0; i < cache->slot_count; ++i) {
+        const MmCacheSlot *slot = &cache->slots[i];
+        const uint32_t words[] = {
+            slot->key, (uint32_t)slot->anchor_x, (uint32_t)slot->anchor_y,
+            (uint32_t)slot->anchor_z, slot->anchor_valid, slot->area_id,
+            slot->mask_kind, slot->surface_revision,
+            (uint32_t)slot->origin_x, (uint32_t)slot->origin_z,
+            slot->used, slot->stamp
+        };
+        for (size_t w = 0; w < sizeof words / sizeof words[0]; ++w)
+            write_word(&cursor, words[w]);
+        for (size_t cell = 0; cell < MM_CACHE_CELL_COUNT; ++cell) {
+            const uint64_t value = slot->cells[cell];
+            write_word(&cursor, (uint32_t)value);
+            write_word(&cursor, (uint32_t)(value >> 32));
+        }
+    }
+    if (written) *written = required;
+    return 1;
+}
+
+int mm_cache_decode(MmCache *cache, const uint8_t *input, size_t length) {
+    if (!cache || !cache->slots || !input || length < 16u) return 0;
+    const uint8_t *cursor = input;
+    size_t remaining = length;
+    uint32_t magic, version, count, reserved;
+    if (!read_word(&cursor, &remaining, &magic) ||
+        !read_word(&cursor, &remaining, &version) ||
+        !read_word(&cursor, &remaining, &count) ||
+        !read_word(&cursor, &remaining, &reserved) ||
+        magic != MM_CACHE_MEMORY_MAGIC || reserved != 0u ||
+        version < 3u || version > MM_CACHE_MEMORY_VERSION ||
+        count > MM_CACHE_SLOT_LIMIT)
+        return 0;
+
+    MmCache parsed;
+    if (!mm_cache_init(&parsed)) return 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        MmCacheSlot slot;
+        memset(&slot, 0, sizeof slot);
+        uint32_t *fields[] = {
+            &slot.key, (uint32_t *)&slot.anchor_x,
+            (uint32_t *)&slot.anchor_y, (uint32_t *)&slot.anchor_z,
+            &slot.anchor_valid
+        };
+        int ok = 1;
+        for (size_t f = 0; f < 5u; ++f)
+            if (!read_word(&cursor, &remaining, fields[f])) { ok = 0; break; }
+        if (!ok) { mm_cache_destroy(&parsed); return 0; }
+
+        slot.area_id = MM_CACHE_AREA_UNKNOWN;
+        slot.mask_kind = MM_CACHE_MASK_LAYER;
+        if (version >= 5u &&
+            !read_word(&cursor, &remaining, &slot.area_id)) {
+            mm_cache_destroy(&parsed); return 0;
+        }
+        if (version >= 6u &&
+            !read_word(&cursor, &remaining, &slot.mask_kind)) {
+            mm_cache_destroy(&parsed); return 0;
+        }
+        if (slot.mask_kind > MM_CACHE_MASK_SURFACE) {
+            mm_cache_destroy(&parsed); return 0;
+        }
+        if (version >= 7u) {
+            if (!read_word(&cursor, &remaining, &slot.surface_revision)) {
+                mm_cache_destroy(&parsed); return 0;
+            }
+        } else if (version == 6u &&
+                   slot.mask_kind == MM_CACHE_MASK_SURFACE) {
+            slot.surface_revision = MM_CACHE_SURFACE_REVISION_R82;
+        }
+
+        uint32_t origin_x, origin_z;
+        if (!read_word(&cursor, &remaining, &origin_x) ||
+            !read_word(&cursor, &remaining, &origin_z) ||
+            !read_word(&cursor, &remaining, &slot.used) ||
+            !read_word(&cursor, &remaining, &slot.stamp) ||
+            slot.anchor_valid > 1u) {
+            mm_cache_destroy(&parsed); return 0;
+        }
+        slot.origin_x = (int32_t)origin_x;
+        slot.origin_z = (int32_t)origin_z;
+
+        if (version == 3u) {
+            if (remaining < MM_CACHE_CELL_COUNT) {
+                mm_cache_destroy(&parsed); return 0;
+            }
+            for (size_t cell = 0; cell < MM_CACHE_CELL_COUNT; ++cell) {
+                if (cursor[cell])
+                    slot.cells[cell] = MM_CACHE_LEGACY_UNKNOWN_BIT;
+            }
+            cursor += MM_CACHE_CELL_COUNT;
+            remaining -= MM_CACHE_CELL_COUNT;
+        } else {
+            const size_t bytes = (size_t)MM_CACHE_CELL_COUNT * 8u;
+            if (remaining < bytes) { mm_cache_destroy(&parsed); return 0; }
+            for (size_t cell = 0; cell < MM_CACHE_CELL_COUNT; ++cell) {
+                const uint32_t lo = get_u32_le(cursor);
+                const uint32_t hi = get_u32_le(cursor + 4);
+                slot.cells[cell] = (uint64_t)lo | ((uint64_t)hi << 32);
+                cursor += 8;
+            }
+            remaining -= bytes;
+        }
+        if (!slot.key) continue;
+        if (mm_cache_find_key(&parsed, slot.key)) {
+            mm_cache_destroy(&parsed); return 0;
+        }
+        parsed.slots[parsed.slot_count++] = slot;
+        if (slot.stamp > parsed.stamp) parsed.stamp = slot.stamp;
+    }
+
+    /* Trailing bytes are rejected: silently accepting a partial/concatenated
+     * file makes cache corruption difficult to diagnose. */
+    if (remaining != 0u) {
+        mm_cache_destroy(&parsed);
+        return 0;
+    }
+    free(cache->slots);
+    *cache = parsed;
+    return 1;
+}
