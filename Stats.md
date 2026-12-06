@@ -28,7 +28,7 @@
 
 - Fresh public repository initialized with documentation-only commits; no private history, branches, tags, generated game tables, guidebook-derived assets, runtime captures, or private Actions artifacts imported.
 - Added a standalone portable C cache core (`include/mm_cache.h`, `src/mm_cache.c`) with synthetic regression coverage for Area+X/Z identity, unknown-area Y matching, mask revision isolation, bounds, and LRU eviction.
-- Public Actions workflow `portable-cache.yml` is active; its first run compiled the core and passed the synthetic test step.
+- Public Actions workflow `portable-cache.yml` is active. Run [47705223027](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47705223027) completed successfully: strict C11 compilation (`-Wall -Wextra -Werror -pedantic`) and all synthetic cache/codec regressions passed.
 - Added an explicit little-endian STMM codec: v7 encode, v3-v7 decode, v3 boolean-cell migration, and v6 surface-mask migration to revision `0x57008564`. Decode is transactional and rejects truncation/trailing bytes.
 - The portable core remains an independently testable extraction layer, not yet wired into the original 142 KB runtime adapter.
 - Remaining: STMM v3-v7 codec extraction, adapter integration, additional synthetic cases, public CI for generator/collector contracts, and file-by-file license/ownership review.
