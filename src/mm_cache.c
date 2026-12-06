@@ -112,7 +112,6 @@ MmCacheSlot *mm_cache_acquire(MmCache *cache, int32_t x, int32_t y,
      * allocating. An older revision may precede a newer one in the LRU
      * array; stopping at the first anchor would otherwise allocate a fresh
      * duplicate on every revisit and eventually evict useful history. */
-    MmCacheSlot *incompatible_anchor = NULL;
     for (uint32_t i = 0; i < cache->slot_count; ++i) {
         MmCacheSlot *candidate = &cache->slots[i];
         if (!candidate->key || !candidate->anchor_valid ||
@@ -134,10 +133,8 @@ MmCacheSlot *mm_cache_acquire(MmCache *cache, int32_t x, int32_t y,
             mm_cache_touch(cache, candidate);
             return candidate;
         }
-        if (!incompatible_anchor) incompatible_anchor = candidate;
     }
-    /* Keep the old namespace intact when the requested mask/revision differs. */
-    (void)incompatible_anchor;
+    /* If only incompatible matches exist, allocate a distinct namespace. */
     MmCacheSlot *slot = NULL;
 
     uint32_t key = make_key(x, y, z, area_id);
