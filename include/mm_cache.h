@@ -51,6 +51,9 @@ int mm_cache_init_with_storage(MmCache *cache, MmCacheSlot *storage,
                                uint32_t capacity);
 void mm_cache_destroy(MmCache *cache);
 MmCacheSlot *mm_cache_find_key(MmCache *cache, uint32_t key);
+/* Preserve an adapter's established persistent key while centralizing slot
+ * allocation, capacity handling, and LRU eviction. */
+MmCacheSlot *mm_cache_get_or_create_key(MmCache *cache, uint32_t key);
 const MmCacheSlot *mm_cache_find_key_const(const MmCache *cache, uint32_t key);
 
 /* Find a matching landing anchor. A confirmed area ignores Y; unknown areas
