@@ -21,6 +21,7 @@
   - JP runtime build regression: [47702489005](https://github.com/DiracRed/shadowtower-jp-recomp/actions/runs/47702489005)
   - Static overlay checks: [47702488967](https://github.com/DiracRed/shadowtower-jp-recomp/actions/runs/47702488967)
   - Collector and launcher model checks: [47702488724](https://github.com/DiracRed/shadowtower-jp-recomp/actions/runs/47702488724)
+  - Launcher-cache analysis: [47702488792](https://github.com/DiracRed/shadowtower-jp-recomp/actions/runs/47702488792)
 - These are private-workspace CI results, not CI runs of this fresh public repository.
 - No real-hardware acceptance has been recorded. Required checks include same-area return via different entrances, same X/Z across surfaces, Area15 pit/ring behavior, and continuous Area40/41 tower stairs.
 
@@ -33,5 +34,6 @@
 - Expanded codec regressions with synthetic v4/v5 legacy fixtures, empty-cache roundtrip, valid-file truncation, trailing-byte rejection, duplicate-key rejection, and destination-preservation checks for malformed input.
 - Expanded-test CI: [47706321877](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47706321877) completed successfully; strict C11 compile, cache regressions, and synthetic surface topology tests all passed.
 - Fixed a revision-revisit bug: acquisition now scans the full Area+X/Z (or unknown-area X/Y/Z) namespace for an already-compatible slot before allocating. Previously, an older revision earlier in the LRU array could mask a newer compatible slot and cause repeated duplicate allocations. Regression: [47706476070](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47706476070) passed.
+- Latest public-core CI after the acquisition fix and cleanup: [47706519845](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47706519845) completed successfully.
 - The portable core remains an independently testable extraction layer, not yet wired into the original 142 KB runtime adapter.
-- Remaining: wire the portable core into a narrow runtime adapter, broaden legacy codec fixtures (v4/v5 and corruption cases), extract public collector contracts where independent, and complete file-by-file license/ownership review.
+- Remaining: design and test a narrow runtime adapter without duplicating cache semantics; add property/fuzz-style codec coverage; extract public collector contracts where independent; complete file-by-file license/ownership review.
