@@ -8,6 +8,8 @@ on:
       - 'src/mm_cache.c'
       - 'include/mm_cache.h'
       - 'tests/test_mm_cache.c'
+      - 'tools/minimap_surface.py'
+      - 'tests/test_minimap_surface.py'
       - '.github/workflows/portable-cache.yml'
   pull_request:
     paths:
@@ -30,3 +32,5 @@ jobs:
         run: cc -std=c11 -Wall -Wextra -Werror -pedantic -Iinclude src/mm_cache.c tests/test_mm_cache.c -o /tmp/test-mm-cache
       - name: Run synthetic cache regressions
         run: /tmp/test-mm-cache
+      - name: Run synthetic surface topology tests
+        run: python3 tests/test_minimap_surface.py
