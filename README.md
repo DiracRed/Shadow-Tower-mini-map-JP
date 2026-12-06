@@ -19,9 +19,21 @@ It must not contain game disc or executable images, BIOS files, extracted FDAT/T
 
 See [the release scope](docs/RELEASE_SCOPE.md) before contributing.
 
+## Portable components
+
+- C cache primitives and STMM v3-v7 codec: [include/mm_cache.h](include/mm_cache.h), [src/mm_cache.c](src/mm_cache.c)
+- Data-source-independent R82 surface topology primitives: [tools/minimap_surface.py](tools/minimap_surface.py)
+- Synthetic regression tests: [tests/test_mm_cache.c](tests/test_mm_cache.c) and [tests/test_minimap_surface.py](tests/test_minimap_surface.py)
+
 ## Build and test
 
-Build instructions will be added alongside the first portable source/test extraction. Until then, the authoritative engineering implementation remains in a separate private workspace; this public repository is not a mirror of that workspace.
+```sh
+cc -std=c11 -Wall -Wextra -Werror -pedantic -Iinclude src/mm_cache.c tests/test_mm_cache.c -o test-mm-cache
+./test-mm-cache
+PYTHONPATH=. python3 tests/test_minimap_surface.py
+```
+
+The public [Portable minimap cache core workflow](.github/workflows/portable-cache.yml) runs these checks on pushes and pull requests. The portable C core is not yet wired into the original runtime adapter; see [Stats.md](Stats.md) for extraction status.
 
 ## Licensing
 
