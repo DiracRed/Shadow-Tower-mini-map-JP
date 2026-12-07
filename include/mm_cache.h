@@ -61,6 +61,11 @@ const MmCacheSlot *mm_cache_find_key_const(const MmCache *cache, uint32_t key);
 MmCacheSlot *mm_cache_find_anchor(MmCache *cache, int32_t x, int32_t y,
                                   int32_t z, uint32_t area_id,
                                   int32_t unknown_y_tolerance);
+MmCacheSlot *mm_cache_find_anchor_revision(MmCache *cache, int32_t x,
+                                           int32_t y, int32_t z,
+                                           uint32_t area_id,
+                                           int32_t unknown_y_tolerance,
+                                           uint32_t surface_revision);
 
 /* Reuse an exact anchor or allocate a new one. Known-area identity is Area+X/Z;
  * unknown-area identity is X/Y/Z. LRU eviction is deterministic. */
