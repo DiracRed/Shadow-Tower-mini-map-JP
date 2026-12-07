@@ -372,6 +372,23 @@ static void test_keyed_slot_lifecycle_and_capacity(void) {
     mm_cache_destroy(&cache);
 }
 
+
+static void test_anchor_revision_filter(void) {
+    MmCacheSlot storage[4];
+    MmCache cache;
+    assert(mm_cache_init_with_storage(&cache, storage, 4u));
+    MmCacheSlot *stale = mm_cache_acquire(&cache, 10, 64, 20, 15u, 0,
+                                          MM_CACHE_MASK_SURFACE, 0x11111111u);
+    MmCacheSlot *fresh = mm_cache_acquire(&cache, 10, 64, 20, 15u, 0,
+                                          MM_CACHE_MASK_SURFACE, 0x22222222u);
+    assert(stale && fresh && stale != fresh);
+    assert(mm_cache_find_anchor_revision(&cache, 10, 64, 20, 15u, 0,
+                                          0x22222222u) == fresh);
+    assert(mm_cache_find_anchor_revision(&cache, 10, 64, 20, 15u, 0,
+                                          0x33333333u) == NULL);
+    mm_cache_destroy(&cache);
+}
+
 int main(void) {
     test_area_identity_and_vertical_reuse();
     test_unknown_area_requires_y_match();
@@ -389,6 +406,7 @@ int main(void) {
     test_reacquire_newer_revision_without_duplicate_slots();
     test_caller_owned_storage_and_decode();
     test_keyed_slot_lifecycle_and_capacity();
+    test_anchor_revision_filter();
     puts("portable minimap cache tests: PASS");
     return 0;
 }
