@@ -16,7 +16,7 @@
 - Tests use synthetic records and cover cache identity, LRU, revision isolation and priority, v3-v7 migration, roundtrip, corruption, and transactional failure.
 
 ## CI
-- Public and private Actions use a 12-minute per-job hard cap; short portable tests normally complete in seconds.
+- Public and private Actions use a 12-minute per-job hard cap; short portable tests normally complete in seconds. Public portable CI with the new cap passed [run](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47746631426).
 - Public portable workflow passed through run [24](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47719951475) and latest revision-priority regression [25](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47745081851) and strict v7 metadata validation [27](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47745297897) and bounded decode staging [28](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47745380559).
 - Private runtime/harness results are tracked separately in the private workspace; no real-hardware acceptance is claimed.
 
