@@ -332,8 +332,23 @@ int mm_cache_decode(MmCache *cache, const uint8_t *input, size_t length) {
         count > MM_CACHE_SLOT_LIMIT)
         return 0;
 
+    if (!cache->slot_capacity ||
+        (!cache->owns_slots && count > cache->slot_capacity))
+        return 0;
+    /* Decode transactionally, but size the staging allocation to the actual
+     * record count for caller-owned runtime caches. The owning API retains
+     * its configured capacity after a successful replacement. */
+    const uint32_t parsed_capacity = cache->owns_slots
+        ? cache->slot_capacity : (count ? count : 1u);
+    if (!parsed_capacity || parsed_capacity > MM_CACHE_SLOT_LIMIT)
+        return 0;
     MmCache parsed;
-    if (!mm_cache_init(&parsed)) return 0;
+    memset(&parsed, 0, sizeof parsed);
+    parsed.slots = (MmCacheSlot *)calloc(parsed_capacity,
+                                         sizeof *parsed.slots);
+    if (!parsed.slots) return 0;
+    parsed.slot_capacity = parsed_capacity;
+    parsed.owns_slots = 1u;
     for (uint32_t i = 0; i < count; ++i) {
         MmCacheSlot slot;
         memset(&slot, 0, sizeof slot);
