@@ -9,13 +9,13 @@
 - Fall samples invalidate the departure surface; landing resolves again. Floor-isolation fixtures choose distinct same-X/Z layers dynamically.
 
 ## Portable core
-- `include/mm_cache.h` / `src/mm_cache.c`: fixed-capacity slot lifecycle, stable adapter keys, caller-owned storage, deterministic LRU, cell access, little-endian STMM v3-v7 codec.
+- `include/mm_cache.h` / `src/mm_cache.c`: fixed-capacity slot lifecycle, stable adapter keys, caller-owned storage, deterministic LRU, revision-aware Area/anchor matching, cell access, little-endian STMM v3-v7 codec.
 - Caller-owned storage avoids a duplicate runtime-sized allocation; decode preserves the caller's storage address and rejects malformed/truncated/trailing/duplicate-key data transactionally.
 - `tools/minimap_surface.py`: data-source-independent connected components, layer/band assignment, footprint/seam checks, vertical-stack classification, FNV-1a revision.
 - Tests use synthetic records and cover cache identity, LRU, revision isolation, v3-v7 migration, roundtrip, corruption, and transactional failure.
 
 ## CI
-- Public portable workflow passed through runs [16](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47707595909), [17](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47707599281), [19](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47707745619), and [20](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47707749355).
+- Public portable workflow passed through runs [16](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47707595909), [17](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47707599281), [19](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47707745619), [20](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47707749355), and [24](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47719951475).
 - Private runtime/harness results are tracked separately in the private workspace; no real-hardware acceptance is claimed.
 
 ## Boundaries / next
