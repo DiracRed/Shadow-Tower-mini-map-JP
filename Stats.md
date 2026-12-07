@@ -12,11 +12,11 @@
 - `include/mm_cache.h` / `src/mm_cache.c`: fixed-capacity slot lifecycle, stable adapter keys, caller-owned storage, deterministic LRU, revision-aware Area/anchor matching, cell access, little-endian STMM v3-v7 codec.
 - Caller-owned storage avoids a duplicate runtime-sized allocation; decode preserves the caller's storage address and rejects malformed/truncated/trailing/duplicate-key data transactionally.
 - `tools/minimap_surface.py`: data-source-independent connected components, layer/band assignment, footprint/seam checks, vertical-stack classification, FNV-1a revision.
-- Anchor selection prefers a matching current-revision surface slot over a legacy layer slot; legacy layer remains fallback only when no matching surface exists.
+- Anchor selection prefers a matching current-revision surface slot over a legacy layer slot; legacy layer remains fallback only when no matching surface exists. STMM v7 decode rejects zero/mismatched mask revisions and non-boolean `used` flags transactionally.
 - Tests use synthetic records and cover cache identity, LRU, revision isolation and priority, v3-v7 migration, roundtrip, corruption, and transactional failure.
 
 ## CI
-- Public portable workflow passed through run [24](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47719951475) and latest revision-priority regression [25](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47745081851).
+- Public portable workflow passed through run [24](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47719951475) and latest revision-priority regression [25](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47745081851) and strict v7 metadata validation [27](https://github.com/DiracRed/Shadow-Tower-mini-map-JP/actions/runs/47745297897).
 - Private runtime/harness results are tracked separately in the private workspace; no real-hardware acceptance is claimed.
 
 ## Boundaries / next
