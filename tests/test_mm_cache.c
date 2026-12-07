@@ -209,6 +209,9 @@ static uint8_t *make_legacy_fixture(uint32_t version, size_t *length) {
     return bytes;
 }
 
+static void assert_decode_failure_preserves_cache(const uint8_t *bytes,
+                                                  size_t length);
+
 static void test_v7_rejects_inconsistent_mask_revision(void) {
     MmCache source;
     assert(mm_cache_init(&source));
