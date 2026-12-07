@@ -89,9 +89,11 @@ void mm_cache_touch(MmCache *cache, MmCacheSlot *slot) {
     slot->stamp = ++cache->stamp;
 }
 
-MmCacheSlot *mm_cache_find_anchor(MmCache *cache, int32_t x, int32_t y,
-                                  int32_t z, uint32_t area_id,
-                                  int32_t unknown_y_tolerance) {
+MmCacheSlot *mm_cache_find_anchor_revision(MmCache *cache, int32_t x,
+                                           int32_t y, int32_t z,
+                                           uint32_t area_id,
+                                           int32_t unknown_y_tolerance,
+                                           uint32_t surface_revision) {
     if (!cache || !cache->slots || unknown_y_tolerance < 0) return NULL;
     MmCacheSlot *best = NULL;
     int64_t best_distance = INT64_MAX;
@@ -100,11 +102,13 @@ MmCacheSlot *mm_cache_find_anchor(MmCache *cache, int32_t x, int32_t y,
         if (!slot->key || !slot->anchor_valid ||
             slot->anchor_x != x || slot->anchor_z != z)
             continue;
+        if (slot->mask_kind == MM_CACHE_MASK_SURFACE) {
+            if (!slot->surface_revision ||
+                (surface_revision && slot->surface_revision != surface_revision))
+                continue;
+        }
         if (area_id != MM_CACHE_AREA_UNKNOWN) {
             if (slot->area_id != area_id) continue;
-            if (slot->mask_kind == MM_CACHE_MASK_SURFACE &&
-                slot->surface_revision == 0u)
-                continue;
             best_distance = 0;
             best = slot;
             break;
@@ -122,6 +126,13 @@ MmCacheSlot *mm_cache_find_anchor(MmCache *cache, int32_t x, int32_t y,
         }
     }
     return best;
+}
+
+MmCacheSlot *mm_cache_find_anchor(MmCache *cache, int32_t x, int32_t y,
+                                  int32_t z, uint32_t area_id,
+                                  int32_t unknown_y_tolerance) {
+    return mm_cache_find_anchor_revision(cache, x, y, z, area_id,
+                                         unknown_y_tolerance, 0u);
 }
 
 static MmCacheSlot *allocate_slot(MmCache *cache) {
