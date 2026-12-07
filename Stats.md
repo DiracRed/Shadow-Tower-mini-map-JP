@@ -22,3 +22,5 @@
 - Public scope is independently authored code, synthetic fixtures, and portable CI only. Exclude game images, BIOS, extracted FDAT/TMD/map tables, guidebook-derived assets, captures, RAM dumps, saves, disassembly, private logs/materials, and private history.
 - No repository-wide license is asserted pending file-level ownership/third-party review.
 - Next: finish runtime adapter validation, expand deterministic mutation/property tests, extract additional data-independent collector contracts, and review licensing.
+
+- Added revision-aware anchor lookup so adapters can delegate spatial slot matching while excluding stale surface namespaces; regression covers same Area/XZ with two topology revisions.
