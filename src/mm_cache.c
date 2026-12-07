@@ -368,13 +368,17 @@ int mm_cache_decode(MmCache *cache, const uint8_t *input, size_t length) {
                    slot.mask_kind == MM_CACHE_MASK_SURFACE) {
             slot.surface_revision = MM_CACHE_SURFACE_REVISION_R82;
         }
+        if ((slot.mask_kind == MM_CACHE_MASK_SURFACE) !=
+            (slot.surface_revision != 0u)) {
+            mm_cache_destroy(&parsed); return 0;
+        }
 
         uint32_t origin_x, origin_z;
         if (!read_word(&cursor, &remaining, &origin_x) ||
             !read_word(&cursor, &remaining, &origin_z) ||
             !read_word(&cursor, &remaining, &slot.used) ||
             !read_word(&cursor, &remaining, &slot.stamp) ||
-            slot.anchor_valid > 1u) {
+            slot.anchor_valid > 1u || slot.used > 1u) {
             mm_cache_destroy(&parsed); return 0;
         }
         slot.origin_x = (int32_t)origin_x;

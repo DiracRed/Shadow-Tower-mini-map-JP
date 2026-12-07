@@ -209,6 +209,43 @@ static uint8_t *make_legacy_fixture(uint32_t version, size_t *length) {
     return bytes;
 }
 
+static void test_v7_rejects_inconsistent_mask_revision(void) {
+    MmCache source;
+    assert(mm_cache_init(&source));
+    assert(mm_cache_acquire(&source, 10, 64, 20, 15u, 0,
+                            MM_CACHE_MASK_SURFACE, 0x22222222u));
+    size_t size = mm_cache_encoded_size(&source);
+    uint8_t *bytes = (uint8_t *)malloc(size);
+    assert(bytes);
+    size_t written = 0;
+    assert(mm_cache_encode_v7(&source, bytes, size, &written));
+    assert(written == size);
+
+    /* v7 slot header: surface_revision is the eighth word after the file
+     * header. A surface mask without a revision is an unusable namespace. */
+    write32(bytes + 16u + 28u, 0u);
+    assert_decode_failure_preserves_cache(bytes, size);
+
+    assert(mm_cache_encode_v7(&source, bytes, size, &written));
+    write32(bytes + 16u + 40u, 2u); /* used is a boolean */
+    assert_decode_failure_preserves_cache(bytes, size);
+    free(bytes);
+    mm_cache_destroy(&source);
+
+    MmCache layer_source;
+    assert(mm_cache_init(&layer_source));
+    assert(mm_cache_acquire(&layer_source, 1, 2, 3, 4u, 0,
+                            MM_CACHE_MASK_LAYER, 0u));
+    size = mm_cache_encoded_size(&layer_source);
+    bytes = (uint8_t *)malloc(size);
+    assert(bytes);
+    assert(mm_cache_encode_v7(&layer_source, bytes, size, &written));
+    write32(bytes + 16u + 28u, 0x12345678u);
+    assert_decode_failure_preserves_cache(bytes, size);
+    free(bytes);
+    mm_cache_destroy(&layer_source);
+}
+
 static void test_v4_v5_legacy_migration(void) {
     for (uint32_t version = 4u; version <= 5u; ++version) {
         size_t length = 0;
@@ -404,6 +441,7 @@ int main(void) {
     test_v3_boolean_migration();
     test_decode_rejects_truncation_without_mutation();
     test_v4_v5_legacy_migration();
+    test_v7_rejects_inconsistent_mask_revision();
     test_empty_cache_roundtrip();
     test_valid_file_truncation_and_trailing_bytes();
     test_duplicate_keys_rejected_transactionally();
