@@ -96,7 +96,9 @@ MmCacheSlot *mm_cache_find_anchor_revision(MmCache *cache, int32_t x,
                                            uint32_t surface_revision) {
     if (!cache || !cache->slots || unknown_y_tolerance < 0) return NULL;
     MmCacheSlot *best = NULL;
+    MmCacheSlot *best_surface = NULL;
     int64_t best_distance = INT64_MAX;
+    int64_t best_surface_distance = INT64_MAX;
     for (uint32_t i = 0; i < cache->slot_count; ++i) {
         MmCacheSlot *slot = &cache->slots[i];
         if (!slot->key || !slot->anchor_valid ||
@@ -109,9 +111,15 @@ MmCacheSlot *mm_cache_find_anchor_revision(MmCache *cache, int32_t x,
         }
         if (area_id != MM_CACHE_AREA_UNKNOWN) {
             if (slot->area_id != area_id) continue;
-            best_distance = 0;
-            best = slot;
-            break;
+            /* When a topology revision is supplied, prefer its exact surface
+             * namespace over a legacy layer-mask slot at the same anchor.
+             * Keep the layer slot as a compatibility fallback if no matching
+             * surface slot exists (e.g. an older Area/mode). */
+            if (surface_revision &&
+                slot->mask_kind == MM_CACHE_MASK_SURFACE)
+                return slot;
+            if (!best) best = slot;
+            continue;
         }
         /* An unresolved area cannot borrow a slot already tied to an Area. */
         if (slot->area_id != MM_CACHE_AREA_UNKNOWN) continue;
@@ -120,12 +128,18 @@ MmCacheSlot *mm_cache_find_anchor_revision(MmCache *cache, int32_t x,
             dy > (int64_t)unknown_y_tolerance)
             continue;
         const int64_t distance = dy < 0 ? -dy : dy;
-        if (distance < best_distance) {
+        if (surface_revision &&
+            slot->mask_kind == MM_CACHE_MASK_SURFACE) {
+            if (distance < best_surface_distance) {
+                best_surface_distance = distance;
+                best_surface = slot;
+            }
+        } else if (distance < best_distance) {
             best_distance = distance;
             best = slot;
         }
     }
-    return best;
+    return best_surface ? best_surface : best;
 }
 
 MmCacheSlot *mm_cache_find_anchor(MmCache *cache, int32_t x, int32_t y,

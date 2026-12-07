@@ -377,15 +377,19 @@ static void test_anchor_revision_filter(void) {
     MmCacheSlot storage[4];
     MmCache cache;
     assert(mm_cache_init_with_storage(&cache, storage, 4u));
+    MmCacheSlot *layer = mm_cache_acquire(&cache, 10, 64, 20, 15u, 0,
+                                          MM_CACHE_MASK_LAYER, 0u);
     MmCacheSlot *stale = mm_cache_acquire(&cache, 10, 64, 20, 15u, 0,
                                           MM_CACHE_MASK_SURFACE, 0x11111111u);
     MmCacheSlot *fresh = mm_cache_acquire(&cache, 10, 64, 20, 15u, 0,
                                           MM_CACHE_MASK_SURFACE, 0x22222222u);
-    assert(stale && fresh && stale != fresh);
+    assert(layer && stale && fresh && layer != stale && stale != fresh);
     assert(mm_cache_find_anchor_revision(&cache, 10, 64, 20, 15u, 0,
                                           0x22222222u) == fresh);
     assert(mm_cache_find_anchor_revision(&cache, 10, 64, 20, 15u, 0,
-                                          0x33333333u) == NULL);
+                                          0x33333333u) == layer);
+    /* The legacy wrapper keeps its original first-match semantics. */
+    assert(mm_cache_find_anchor(&cache, 10, 64, 20, 15u, 0) == layer);
     mm_cache_destroy(&cache);
 }
 
